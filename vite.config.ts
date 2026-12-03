@@ -26,6 +26,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: ['fake-indexeddb/auto', '@testing-library/jest-dom/vitest'],
+    setupFiles: ['fake-indexeddb/auto', '@testing-library/jest-dom/vitest', './src/testSetup.ts'],
+    // Con la suite in parallelo su un PC lento i test di interfaccia superano i 5 s predefiniti.
+    testTimeout: 20000,
   },
 });

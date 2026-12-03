@@ -16,7 +16,7 @@ export async function renderWithEngine(
   opts: { profile?: Partial<Profile>; rows?: Partial<Record<TableName, object[]>>; strava?: StravaApi | null } = {},
 ) {
   const remote = new FakeRemote();
-  const engine = new SyncEngine(await LocalStore.open(`ui-${++n}`), remote, () => false);
+  const engine = new SyncEngine(await LocalStore.openForTest(`ui-${++n}`), remote, () => false);
   await engine.init();
   for (const ex of DEFAULT_PROGRAM) await engine.write('exercises', ex);
   await engine.write('profile', { id: 'me', currentCycle: 1, currentWeek: 1, baseline: null, ...opts.profile });

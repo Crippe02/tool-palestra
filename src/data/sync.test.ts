@@ -10,7 +10,7 @@ const log = (week: number, kg: number, updatedAt = '2026-11-01T00:00:00.000Z'): 
   ({ day: 'push', exerciseId: 'inc', cycle: 1, week, kg, reps: '8,8,8', updatedAt });
 
 async function setup(online = true) {
-  const local = await LocalStore.open(dbName());
+  const local = await LocalStore.openForTest(dbName());
   const remote = new FakeRemote();
   let isOnline = online;
   const engine = new SyncEngine(local, remote, () => isOnline);
@@ -45,12 +45,12 @@ test('se il remoto fallisce la coda non si perde', async () => {
 
 test('la coda sopravvive alla chiusura dell\'app', async () => {
   const name = dbName();
-  const local = await LocalStore.open(name);
+  const local = await LocalStore.openForTest(name);
   const engine = new SyncEngine(local, new FakeRemote(), () => false);
   await engine.init();
   await engine.write('set_logs', log(2, 52.5));
   local.close();
-  const reopened = await LocalStore.open(name);
+  const reopened = await LocalStore.openForTest(name);
   const pending = await reopened.pending();
   expect(pending).toHaveLength(1);
   expect(pending[0].row).toMatchObject({ week: 2, kg: 52.5 });
@@ -108,8 +108,8 @@ const pause = () => new Promise((r) => setTimeout(r, 5));
 test('una riga inviata in ritardo da un altro dispositivo arriva comunque', async () => {
   const remote = new FakeRemote();
   let phoneOnline = false;
-  const phone = new SyncEngine(await LocalStore.open(dbName()), remote, () => phoneOnline);
-  const laptop = new SyncEngine(await LocalStore.open(dbName()), remote, () => true);
+  const phone = new SyncEngine(await LocalStore.openForTest(dbName()), remote, () => phoneOnline);
+  const laptop = new SyncEngine(await LocalStore.openForTest(dbName()), remote, () => true);
   await phone.init(); await laptop.init();
   await phone.write('set_logs', log(1, 50));          // scritto offline sul telefono
   await pause();

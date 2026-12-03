@@ -54,30 +54,51 @@ export async function fetchAllPages<T>(fetchPage: (from: number, to: number) => 
   }
 }
 
-/** Senza sessione valida le richieste andrebbero come anonimo e la RLS restituirebbe zero righe: meglio fallire. */
-async function requireSession(client: SupabaseClient) {
-  const { data } = await client.auth.getSession();
-  if (!data.session) throw new Error('Sessione non disponibile');
+export class SessionMissingError extends Error {
+  constructor() { super('Sessione non disponibile'); this.name = 'SessionMissingError'; }
+}
+export class RemoteOwnerMismatchError extends Error {
+  constructor(what: string) { super(`Proprietario diverso: ${what}`); this.name = 'RemoteOwnerMismatchError'; }
 }
 
-export function createSupabaseRemote(client: SupabaseClient): Remote {
+/**
+ * Invariante: session.user.id === ownerId. Senza sessione le richieste andrebbero come anonimo
+ * (zero righe "riuscite"); con la sessione di un altro utente andrebbero a nome suo. In entrambi i casi si fallisce.
+ */
+async function assertOwner(client: SupabaseClient, ownerId: string) {
+  const { data } = await client.auth.getSession();
+  if (!data.session) throw new SessionMissingError();
+  if (data.session.user.id !== ownerId) throw new RemoteOwnerMismatchError('sessione');
+}
+
+/**
+ * Remoto legato a un solo proprietario. Ogni riga inviata porta `user_id` esplicito: se la sessione
+ * cambia tra il controllo e la richiesta, la RLS (`with check user_id = auth.uid()`) rifiuta l'invio.
+ * Il controllo viene ripetuto dopo ogni richiesta: un esito non attribuibile con certezza è un errore,
+ * quindi la coda non si svuota e le righe scaricate non entrano nell'archivio.
+ */
+export function createSupabaseRemote(client: SupabaseClient, ownerId: string): Remote {
   return {
     async upsert(table, rows) {
-      await requireSession(client);
-      const { error } = await client.from(table).upsert(rows.map((r) => toRemote(table, r)), { onConflict: CONFLICT[table] });
+      await assertOwner(client, ownerId);
+      const payload = rows.map((r) => ({ ...toRemote(table, r), user_id: ownerId }));
+      const { error } = await client.from(table).upsert(payload, { onConflict: CONFLICT[table] });
       if (error) throw error;
+      await assertOwner(client, ownerId);
     },
     async pullSince(table, sinceIso) {
-      await requireSession(client);
+      await assertOwner(client, ownerId);
       const keys = CONFLICT[table].split(',').filter((c) => c !== 'user_id');
       const rows = await fetchAllPages(async (from, to) => {
-        let q = client.from(table).select('*').order('synced_at');
+        let q = client.from(table).select('*').eq('user_id', ownerId).order('synced_at');
         for (const k of keys) q = q.order(k);
         if (sinceIso) q = q.gte('synced_at', sinceIso);
         const { data, error } = await q.range(from, to);
         if (error) throw error;
         return (data ?? []) as Record<string, unknown>[];
       });
+      if (rows.some((r) => r.user_id !== ownerId)) throw new RemoteOwnerMismatchError('righe scaricate');
+      await assertOwner(client, ownerId);
       return rows.map((r) => fromRemote(table, r));
     },
   };
