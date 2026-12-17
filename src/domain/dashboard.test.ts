@@ -24,6 +24,54 @@ test('formati italiani', () => {
   expect(formatPace(376)).toBe('6:16/km');
 });
 
+test('durata: formati già supportati invariati', () => {
+  expect(parseDuration('27:40')).toBe(1660);
+  expect(parseDuration(' 27:40 ')).toBe(1660);
+  expect(parseDuration('0:59')).toBe(59);
+  expect(parseDuration('75:00')).toBe(4500); // minuti oltre l'ora nella forma minuti:secondi
+  expect(parseDuration('1:02:30')).toBe(3750);
+  expect(parseDuration('12:00:00')).toBe(43200); // durate lunghe
+});
+
+test('durata: virgola e punto come separatore (tastiera numerica dell\'iPhone)', () => {
+  expect(parseDuration('27,40')).toBe(1660);
+  expect(parseDuration('27.40')).toBe(1660);
+  expect(parseDuration('10,00')).toBe(600);
+  expect(parseDuration('1,02,30')).toBe(3750);
+  expect(parseDuration('1.02.30')).toBe(3750);
+  // separatori diversi nella stessa durata: non valido
+  expect(parseDuration('1:02,30')).toBeNull();
+  expect(parseDuration('1.02:30')).toBeNull();
+});
+
+test('durata: i secondi non sono mai frazioni di minuto', () => {
+  expect(parseDuration('27,5')).toBeNull(); // non 27 minuti e mezzo
+  expect(parseDuration('27.5')).toBeNull();
+  expect(parseDuration('27:5')).toBeNull();
+  expect(parseDuration('27,400')).toBeNull();
+});
+
+test('durata: secondi e minuti fuori intervallo', () => {
+  expect(parseDuration('27:60')).toBeNull();
+  expect(parseDuration('27,60')).toBeNull();
+  expect(parseDuration('1:60:00')).toBeNull();
+  expect(parseDuration('1.02.75')).toBeNull();
+});
+
+test('durata: input vuoto o non valido', () => {
+  for (const t of ['', '   ', '2740', ':40', '27:', '27,', '1:02:30:00', '-27:40', '27 : 40', '27;40', 'a:bc', '27:40km']) {
+    expect(parseDuration(t)).toBeNull();
+  }
+});
+
+test('durata: il passo non cambia con il separatore', () => {
+  const conDuePunti = parseDuration('27:40')!;
+  const conVirgola = parseDuration('27,40')!;
+  expect(conVirgola).toBe(conDuePunti);
+  expect(formatPace(conVirgola / 5)).toBe('5:32/km');
+  expect(formatPace(parseDuration('1.02.30')! / 10)).toBe('6:15/km');
+});
+
 test('corpo: peso in percentuale, vita in cm', () => {
   const rows = buildDashboard({ ...empty, bodyLogs: [body('2026-11-05', 80.5), body('2026-11-12', 79.4, 84)] });
   const peso = rows.find((r) => r.label === 'Peso')!;

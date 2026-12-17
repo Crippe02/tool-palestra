@@ -91,7 +91,8 @@ function RunWizard({ suggestedKm, today, onClose, nextText }: { suggestedKm: num
       {step === 'tempo' && (
         <>
           <p className="muted eyebrow">2/{n}</p>
-          <label>In quanto tempo?<input inputMode="numeric" autoFocus placeholder="27:40" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+          <label>In quanto tempo?<input inputMode="decimal" autoFocus placeholder="27:40" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+          <p className="muted small">Minuti e secondi, per esempio 27:40 (vanno bene anche 27,40 o 27.40). Oltre l'ora: 1:02:30.</p>
         </>
       )}
       {step === 'feeling' && (
@@ -106,8 +107,8 @@ function RunWizard({ suggestedKm, today, onClose, nextText }: { suggestedKm: num
       {step === '5k' && (
         <>
           <p className="muted eyebrow">4/4</p>
-          <label>Tempo ai primi 5 km?<input inputMode="numeric" autoFocus placeholder="29:40" value={five} onChange={(e) => setFive(e.target.value)} /></label>
-          <p className="muted small">Lo trovi nell'app con cui registri la corsa. Se non lo sai, salta.</p>
+          <label>Tempo ai primi 5 km?<input inputMode="decimal" autoFocus placeholder="29:40" value={five} onChange={(e) => setFive(e.target.value)} /></label>
+          <p className="muted small">Minuti e secondi, per esempio 29:40 (vanno bene anche 29,40 o 29.40). Lo trovi nell'app con cui registri la corsa. Se non lo sai, salta.</p>
         </>
       )}
       {step === 'fatto' && <p className="question">Fatto! Prossima corsa: {nextText}</p>}

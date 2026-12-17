@@ -30,11 +30,17 @@ export function formatTimeDiff(s: number): string {
   return signed(Math.round(s), formatTime(Math.abs(s)));
 }
 
-/** "27:40" → 1660, "1:02:30" → 3750, testo non valido → null */
+/**
+ * Durata scritta come minuti:secondi ("27:40" → 1660) o ore:minuti:secondi ("1:02:30" → 3750).
+ * Per le tastiere numeriche dell'iPhone, che non hanno i due punti, il separatore può essere anche
+ * "," o "." ("27,40" → 1660, "1.02.30" → 3750), ma deve essere lo stesso in tutta la durata.
+ * Secondi (e minuti nella forma con le ore) sempre di due cifre da 00 a 59: "27,5" non vale 27 minuti
+ * e mezzo ma è non valido. Testo non valido → null.
+ */
 export function parseDuration(t: string): number | null {
-  const m = t.trim().match(/^(\d+):([0-5]\d)(?::([0-5]\d))?$/);
+  const m = t.trim().match(/^(\d+)([:.,])([0-5]\d)(?:\2([0-5]\d))?$/);
   if (!m) return null;
-  return m[3] != null ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : Number(m[1]) * 60 + Number(m[2]);
+  return m[4] != null ? Number(m[1]) * 3600 + Number(m[3]) * 60 + Number(m[4]) : Number(m[1]) * 60 + Number(m[3]);
 }
 
 /** 376 → "6:16/km" */

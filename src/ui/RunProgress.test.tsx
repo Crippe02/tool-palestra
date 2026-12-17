@@ -114,6 +114,35 @@ test('ho corso: un tempo scritto male non va avanti', async () => {
   expect(engine.rows('run_logs')).toHaveLength(0);
 });
 
+test('ho corso: tempi scritti con la virgola dalla tastiera numerica', async () => {
+  const { engine } = await renderWithEngine(<RunScreen today="2026-11-20" />);
+  await userEvent.click(screen.getByRole('button', { name: 'Ho corso' }));
+  const km = screen.getByLabelText('Quanti km hai fatto?');
+  await userEvent.clear(km);
+  await userEvent.type(km, '6');
+  await userEvent.click(screen.getByRole('button', { name: 'Avanti' }));
+  const tempo = screen.getByLabelText('In quanto tempo?');
+  expect(tempo).toHaveAttribute('inputmode', 'decimal'); // tastiera con cifre e separatore, anche su iPhone
+  expect(screen.getByText(/Minuti e secondi, per esempio 27:40/)).toBeInTheDocument();
+  await userEvent.type(tempo, '36,10');
+  await userEvent.click(screen.getByRole('button', { name: 'Avanti' }));
+  await userEvent.click(screen.getByRole('button', { name: 'giusta' }));
+  expect(screen.getByLabelText('Tempo ai primi 5 km?')).toHaveAttribute('inputmode', 'decimal');
+  await userEvent.type(screen.getByLabelText('Tempo ai primi 5 km?'), '29.40');
+  await userEvent.click(screen.getByRole('button', { name: 'Salva' }));
+  await waitFor(() => expect(engine.rows<RunLog>('run_logs')[0]).toMatchObject({ distanceKm: 6, durationS: 2170, best5kS: 1780 }));
+});
+
+test('ho corso: un tempo con i secondi a una cifra non va avanti', async () => {
+  const { engine } = await renderWithEngine(<RunScreen today="2026-11-20" />);
+  await userEvent.click(screen.getByRole('button', { name: 'Ho corso' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Avanti' }));
+  await userEvent.type(screen.getByLabelText('In quanto tempo?'), '27,5');
+  await userEvent.click(screen.getByRole('button', { name: 'Avanti' }));
+  expect(screen.getByText('Scrivi il tempo come 27:40')).toBeInTheDocument();
+  expect(engine.rows('run_logs')).toHaveLength(0);
+});
+
 test('ho corso: i 5 km non possono essere più lenti del totale', async () => {
   const { engine } = await renderWithEngine(<RunScreen today="2026-11-20" />);
   await rispondi('6', '36:10', 'giusta');
